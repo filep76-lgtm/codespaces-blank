@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <title>CYBER-MATRIX: PROFESSIONAL INDUSTRIAL SIMULATION</title>
+    <style>
+        :root {
+            --neon-blue: #00f2fe; --neon-green: #39ff14; --neon-red: #ff0055; --neon-purple: #f300ff;
+            --bg-dark: #03050a; --bg-panel: #0a0f1d; --text: #e2e8f0;
+        }
+        body {
+            background-color: var(--bg-dark); color: var(--text);
+            font-family: 'Courier New', Courier, monospace; margin: 0; padding: 20px;
+            display: flex; flex-direction: column; height: 96vh; box-sizing: border-box; gap: 15px;
+        }
+        header {
+            border: 1px solid var(--neon-blue); padding: 15px; background: var(--bg-panel);
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 0 20px rgba(0, 242, 254, 0.2); border-radius: 6px;
+        }
+        .main-grid {
+            display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; flex-grow: 1; min-height: 0;
+        }
+        .panel {
+            background: var(--bg-panel); border: 1px solid rgba(0, 242, 254, 0.15);
+            border-radius: 8px; padding: 20px; display: flex; flex-direction: column; min-height: 0;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .panel-title {
+            color: var(--neon-blue); font-weight: bold; margin-bottom: 15px; font-size: 1.1rem;
+            text-transform: uppercase; border-bottom: 1px dashed rgba(0, 242, 254, 0.3); padding-bottom: 8px;
+        }
+        #radar-view {
+            background: #000; flex-grow: 1; border: 1px solid var(--neon-green);
+            color: var(--neon-green); font-size: 10px; line-height: 10px;
+            font-family: monospace; overflow: hidden; display: flex; align-items: center; justify-content: center;
+            white-space: pre; text-shadow: 0 0 6px var(--neon-green); border-radius: 4px;
+        }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .stat-card { background: rgba(0,0,0,0.5); padding: 12px; border-left: 4px solid var(--neon-purple); border-radius: 0 6px 6px 0; }
+        .log-box {
+            background: #000; border: 1px solid #1e293b; height: 160px;
+            overflow-y: auto; padding: 10px; font-size: 0.85rem; color: #94a3b8; display: flex; flex-direction: column; gap: 6px;
+            border-radius: 4px;
+        }
+        .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 15px; }
+        button {
+            background: #111827; border: 1px solid var(--neon-blue); color: #fff;
+            padding: 12px; font-family: monospace; font-weight: bold; cursor: pointer; border-radius: 4px;
+            transition: all 0.2s; font-size: 0.9rem;
+        }
+        button:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 15px var(--neon-blue); }
+        button.attack-btn { grid-column: span 3; border-color: var(--neon-red); color: var(--neon-red); }
+        button.attack-btn:hover { background: var(--neon-red); color: #000; box-shadow: 0 0 15px var(--neon-red); }
+        .progress-bg { background: #1e293b; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+        .progress-fill { height: 100%; background: var(--neon-green); width: 100%; transition: width 0.3s; }
+        #hp-fill { background: var(--neon-red); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div style="color: var(--neon-blue); font-weight: bold; font-size: 1.4rem; text-shadow: 0 0 10px var(--neon-blue);">MÁTRIX OPERÁCIÓS RENDSZER // LOKÁLIS CODESPACE v5.0.0</div>
+        <div style="color: var(--neon-green); font-size: 1.1rem; font-weight: bold;" id="sim-time">GENERÁCIÓ: 1</div>
+    </header>
+
+    <div class="main-grid">
+        <div class="panel">
+            <div class="panel-title">3D Térbeli Taktikai Kijelző (Trigonometrikus Vetítés)</div>
+            <div id="radar-view">Inicializálás...</div>
+            <div class="controls">
+                <button onclick="mozgas('bal')">◄ BALRA</button>
+                <button onclick="mozgas('elore')">▲ ELŐRE</button>
+                <button onclick="mozgas('jobb')">JOBBRA ►</button>
+                <button onclick="mozgas('hatra')">▼ HÁTRA</button>
+                <button class="attack-btn" onclick="tamadas()">💥 KIBER-TÁMADÁS INDÍTÁSA</button>
+            </div>
+        </div>
+
+        <div class="panel" style="gap: 20px;">
+            <div>
+                <div class="panel-title">Rendszer státusz & Karakterlap</div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div>Saját Életerő (HP)</div>
+                        <div id="hp-txt" style="font-weight:bold; color:var(--neon-red); font-size: 1.2rem;">100/100</div>
+                        <div class="progress-bg"><div class="progress-fill" id="hp-fill"></div></div>
+                    </div>
+                    <div class="stat-card" style="border-left-color: var(--neon-blue);">
+                        <div>Kibertér Energia (NANITES)</div>
+                        <div id="energy-txt" style="font-weight:bold; color:var(--neon-blue); font-size: 1.2rem;">500</div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <div class="panel-title">Mutálódó MI Ellenfelek (Evolúciós statisztika)</div>
+                <div style="font-size:0.9rem; background:rgba(0,0,0,0.5); padding:15px; border-radius:6px; line-height: 1.6; border: 1px solid rgba(243, 0, 255, 0.2);">
+                    <div>Aktuális Célpont: <span id="target-name" style="color:var(--neon-red); font-weight:bold;">CYBER-DRÓN-X</span></div>
+                    <div>Ellenfelek Sebzési Genomja: <span id="gen-dmg" style="color:var(--neon-purple); font-weight:bold;">12-18</span></div>
+                    <div>Ellenfelek Kitérési Esélye: <span id="gen-evade" style="color:var(--neon-blue); font-weight:bold;">15%</span></div>
+                </div>
+            </div>
+
+            <div style="flex-grow: 1; display: flex; flex-direction: column; min-height: 0;">
+                <div class="panel-title">Műveleti Napló (System Log)</div>
+                <div class="log-box" id="log-box">
+                    <div style="color: var(--neon-blue);">> Codespace szerver csatlakoztatva. Biztonsági protokoll aktív.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <script>
+        let jatekos = { hp: 100, maxHp: 100, energia: 500, x: 0, y: 0, z: 3, szog: 0 };
+        let ellenfel = { hp: 80, maxHp: 80, x: 0, y: 0, z: 7, sebzesMin: 12, sebzesMax: 18, kiteres: 0.15 };
+        let generacio = 1;
+        let radarSzog = 0;
+
+        const logBox = document.getElementById('log-box');
+        const radarView = document.getElementById('radar-view');
+
+        function logol(szoveg, szin = '#94a3b8') {
+            const bejegyzes = document.createElement('div');
+            bejegyzes.style.color = szin;
+            bejegyzes.textContent = `> ${szoveg}`;
+            logBox.appendChild(bejegyzes);
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        function radarRender() {
+            const SZELESSEG = 60; const MAGASSAG = 22;
+            let puffer = Array(MAGASSAG).fill(null).map(() => Array(SZELESSEG).fill(" "));
+            
+            radarSzog += 0.04;
+            let pontok3D = [];
+            
+            for (let i = -6; i <= 6; i += 2) {
+                for (let j = 1; j <= 15; j += 2) {
+                    pontok3D.push({x: i, y: -1, z: j, kar: "."});
+                    pontok3D.push({x: i, y: 1, z: j, kar: "."});
+                }
+            }
+
+            if (ellenfel.hp > 0) {
+                let lebeges = Math.sin(radarSzog * 2) * 0.2;
+                pontok3D.push({x: ellenfel.x, y: ellenfel.y + lebeges, z: ellenfel.z, kar: "🤖"});
+                pontok3D.push({x: ellenfel.x - 0.4, y: ellenfel.y + lebeges, z: ellenfel.z, kar: "["});
+                pontok3D.push({x: ellenfel.x + 0.4, y: ellenfel.y + lebeges, z: ellenfel.z, kar: "]"});
+            }
+
+            pontok3D.forEach(p => {
+                let rx = p.x - jatekos.x;
+                let ry = p.y - jatekos.y;
+                let rz = p.z - jatekos.z;
+
+                let cos = Math.cos(jatekos.szog);
+                let sin = Math.sin(jatekos.szog);
+                let tx = rx * cos - rz * sin;
+                let tz = rx * sin + rz * cos;
+
+                if (tz > 0.5) {
+                    let fov = 28;
+                    let projX = Math.floor(SZELESSEG / 2 + (tx * fov) / tz);
+                    let projY = Math.floor(MAGASSAG / 2 + (ry * fov) / tz);
+
+                    if (projX >= 0 && projX < SZELESSEG && projY >= 0 && projY < MAGASSAG) {
+                        puffer[projY][projX] = p.kar;
+                    }
+                }
+            });
+
+            let sweeps = Math.floor((Math.sin(radarSzog) + 1) * (MAGASSAG / 2));
+            if(sweeps >= 0 && sweeps < MAGASSAG) {
+                for(let x=0; x<SZELESSEG; x++) {
+                    if(puffer[sweeps][x] === " ") puffer[sweeps][x] = "-";
+                }
+            }
+
+            radarView.textContent = puffer.map(s => s.join("")).join("\n");
+            requestAnimationFrame(radarRender);
+        }
+
+        function mozgas(irany) {
+            if (irany === 'elore') jatekos.z += 0.4;
+            if (irany === 'hatra') jatekos.z -= 0.4;
+            if (irany === 'bal') jatekos.szog -= 0.1;
+            if (irany === 'jobb') jatekos.szog += 0.1;
+            
+            let tav = Math.sqrt(Math.pow(jatekos.x - ellenfel.x, 2) + Math.pow(jatekos.z - ellenfel.z, 2));
+            logol(`Pozíció frissítve. Távolság a dróntól: ${tav.toFixed(1)} méter.`, "var(--neon-blue)");
+        }
+
+        function tamadas() {
+            if (ellenfel.hp <= 0) return;
+
+            let tav = Math.sqrt(Math.pow(jatekos.x - ellenfel.x, 2) + Math.pow(jatekos.z - ellenfel.z, 2));
+            if (tav > 9) {
+                logol("Túl messze vagy! Menj közelebb a drónhoz!", "var(--neon-purple)");
+                return;
+            }
+
+            if (jatekos.energia < 40) {
+                logol("Nincs elég energiád!", "var(--neon-purple)");
+                return;
+            }
+            jatekos.energia -= 40;
+            document.getElementById('energy-txt').textContent = jatekos.energia;
+
+            if (Math.random() < ellenfel.kiteres) {
+                logol("A Cyber-Drón kitért a kiber-csapásod elől!", "var(--neon-purple)");
+            } else {
+                let sebzes = Math.floor(Math.random() * 15) + 15;
+                ellenfel.hp -= sebzes;
+                logol(`Találat! Okozott sebzés: ${sebzes} [Drón HP: ${Math.max(0, ellenfel.hp)}]`, "var(--neon-green)");
+            }
+
+            if (ellenfel.hp <= 0) {
+                generacio++;
+                document.getElementById('sim-time').textContent = `GENERÁCIÓ: ${generacio}`;
+                logol(`[+] Cyber-Drón megsemmisítve. Rendszer-upgrade!`, "var(--neon-green)");
+
+                ellenfel.maxHp += 15;
+                ellenfel.hp = ellenfel.maxHp;
+                ellenfel.sebzesMin += 2;
+                ellenfel.sebzesMax += 4;
+                ellenfel.kiteres = Math.min(0.50, ellenfel.kiteres + 0.04);
+                ellenfel.z = Math.floor(Math.random() * 4) + 6;
+
+                jatekos.energia += 200;
+                document.getElementById('energy-txt').textContent = jatekos.energia;
+
+                document.getElementById('target-name').textContent = `CYBER-DRÓN-v${generacio}`;
+                document.getElementById('gen-dmg').textContent = `${ellenfel.sebzesMin}-${ellenfel.sebzesMax}`;
+                document.getElementById('gen-evade').textContent = `${Math.round(ellenfel.kiteres * 100)}%`;
+                return;
+            }
+
+            setTimeout(() => {
+                if (ellenfel.hp > 0) {
+                    let ellSebzes = Math.floor(Math.random() * (ellenfel.sebzesMax - ellenfel.sebzesMin)) + ellenfel.sebzesMin;
+                    jatekos.hp -= ellSebzes;
+                    
+                    document.getElementById('hp-txt').textContent = `${Math.max(0, jatekos.hp)}/100`;
+                    document.getElementById('hp-fill').style.width = Math.max(0, jatekos.hp) + "%";
+
+                    logol(`A drón visszalőtt! Elszenvedett sebzés: ${ellSebzes}`, "var(--neon-red)");
+
+                    if (jatekos.hp <= 0) {
+                        logol("=== JÁTÉK VÉGE ===", "var(--neon-red)");
+                        alert("A drón legyőzött! Újraindítás...");
+                        location.reload();
+                    }
+                }
+            }, 500);
+        }
+
+        radarRender();
+    </script>
+</body>
+</html>
